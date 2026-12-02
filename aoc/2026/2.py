@@ -1,9 +1,7 @@
-from collections import Counter
-
 SAMPLE_FILE = "sample.txt"
 INPUT_FILE = "input.txt"
 
-WAYPOINT_IDX = {"r": 0, "o": 1, "y": 2, "g": 3, "b": 4, "v": 5}
+WAYPOINT_IDX = {"r": 6, "o": 1, "y": 2, "g": 3, "b": 4, "v": 5}
 WAYPOINT_CNT = len(WAYPOINT_IDX)
 
 
@@ -16,6 +14,15 @@ def get_distance(start, end):
     return res
 
 
+def get_total_distance(instruction, start='r'):
+    total_distance = 0
+    cur_waypoint = start
+    for next_waypoint in instruction:
+        total_distance += get_distance(cur_waypoint, next_waypoint)
+        cur_waypoint = next_waypoint
+    return total_distance
+
+
 def read_input(file):
     with open(file, "r") as f:
         instruction = f.readline().strip()
@@ -24,34 +31,14 @@ def read_input(file):
 
 def part_1(file):
     instruction = read_input(file)
-    total_distance = 0
-    cur_waypoint = 'r'
-    for next_waypoint in instruction:
-        total_distance += get_distance(cur_waypoint, next_waypoint)
-        cur_waypoint = next_waypoint
+    total_distance = get_total_distance(instruction)
     print(f"Part 1: {total_distance}")
 
 
 def part_2(file):
-    instruction = read_input(file)
-    waypoint_counter = Counter(instruction)
-    total_distance = 0
-    cur_waypoint = 'r'
-
-    while waypoint_counter:
-        next_waypoint = None
-        max_next_dist = 0
-        for waypoint in waypoint_counter:
-            dist = get_distance(cur_waypoint, waypoint)
-            if dist > max_next_dist:
-                max_next_dist = dist
-                next_waypoint = waypoint
-
-        total_distance += get_distance(cur_waypoint, next_waypoint) + (
-            waypoint_counter[next_waypoint] - 1) * WAYPOINT_CNT
-        cur_waypoint = next_waypoint
-        waypoint_counter.pop(cur_waypoint)
-
+    instruction = list(read_input(file))
+    instruction.sort(reverse=True, key=lambda x: WAYPOINT_IDX[x])
+    total_distance = get_total_distance(instruction)
     print(f"Part 2: {total_distance}")
 
 
