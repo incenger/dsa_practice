@@ -67,58 +67,47 @@ def _apply_orientation(row, col, x_sign, y_sign, swap_axes):
 
 
 def find_coordinates(graph, anchors, target_id):
-    side_length = math.isqrt(len(graph))
-    edge_distance = side_length - 1
+    """
+    Because every light (x, y) lies inside the grid's bounding box [x_min, x_max] × [y_min, y_max], 
+    distances from the corners have no absolute-value sign flips:
+
+    - Bottom-left (x_min, y_min): dist = (x - x_min) + (y - y_min), so (x + y) - dist equals the exact same constant x_min + y_min for all 3 anchors.
+    - Top-left (x_min, y_max): dist = (x - x_min) + (y_max - y), so (x - y) - dist equals the exact same constant x_min - y_max for all 3 anchors.
+
+    Since the 3 anchors are non-collinear (IMPORTANT), once we find those two corners, we recover x + y and x - y for the target id directly:
+
+    """
     corners = [
-        light_id for light_id, neighbors in graph.items()
-        if len(neighbors) == 2
+        light_id for light_id, neighbors in graph.items() if len(neighbors) == 2
     ]
+    bottom_left_dists = None
+    top_left_dists = None
+    min_x_plus_y = 0
+    min_x_minus_y = 0
 
-    origin_corner = corners[0]
-    dist_from_origin = bfs_distances(graph, [origin_corner])
-    adjacent_corner = next(corner for corner in corners[1:]
-                           if dist_from_origin[corner] == edge_distance)
-    dist_from_adjacent = bfs_distances(graph, [adjacent_corner])
+    for corner in corners:
+        distances = bfs_distances(graph, [corner])
+        sum_estimates = {
+            (x + y) - distances[anchor_id]
+            for anchor_id, (x, y) in anchors.items()
+        }
+        if len(sum_estimates) == 1:
+            bottom_left_dists = distances
+            min_x_plus_y = next(iter(sum_estimates))
 
-    local_coords: dict[str, tuple[int, int]] = {}
-    for light_id in (*anchors, target_id):
-        row = (dist_from_origin[light_id] + dist_from_adjacent[light_id] -
-               edge_distance) // 2
-        col = (dist_from_origin[light_id] - dist_from_adjacent[light_id] +
-               edge_distance) // 2
-        local_coords[light_id] = (row, col)
+        diff_estimates = {
+            (x - y) - distances[anchor_id]
+            for anchor_id, (x, y) in anchors.items()
+        }
+        if len(diff_estimates) == 1:
+            top_left_dists = distances
+            min_x_minus_y = next(iter(diff_estimates))
 
-    ref_anchor_id, (ref_target_x, ref_target_y) = next(iter(anchors.items()))
-    ref_row, ref_col = local_coords[ref_anchor_id]
-
-    for x_sign in (-1, 1):
-        for y_sign in (-1, 1):
-            for swap_axes in (False, True):
-                oriented_ref_x, oriented_ref_y = _apply_orientation(
-                    ref_row, ref_col, x_sign, y_sign, swap_axes)
-                offset_x = ref_target_x - oriented_ref_x
-                offset_y = ref_target_y - oriented_ref_y
-
-                all_anchors_match = True
-                for anchor_id, (expected_x, expected_y) in anchors.items():
-                    anchor_row, anchor_col = local_coords[anchor_id]
-                oriented_x, oriented_y = _apply_orientation(
-                    anchor_row, anchor_col, x_sign, y_sign, swap_axes)
-                if (oriented_x + offset_x, oriented_y + offset_y) != (
-                        expected_x,
-                        expected_y,
-                ):
-                    all_anchors_match = False
-                    break
-
-                if all_anchors_match:
-                    target_row, target_col = local_coords[target_id]
-                oriented_target_x, oriented_target_y = _apply_orientation(
-                    target_row, target_col, x_sign, y_sign, swap_axes)
-                return (oriented_target_x + offset_x,
-                        oriented_target_y + offset_y)
-    return [-1, -1]
-
+    target_x_plus_y = min_x_plus_y + bottom_left_dists[target_id]
+    target_x_minus_y = min_x_minus_y + top_left_dists[target_id]
+    target_x = (target_x_plus_y + target_x_minus_y) // 2
+    target_y = (target_x_plus_y - target_x_minus_y) // 2
+    return (target_x, target_y)
 
 def part_2(file):
     graph = read_input(file)
