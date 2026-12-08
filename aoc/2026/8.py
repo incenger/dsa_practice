@@ -33,42 +33,21 @@ def char_at(seed: str, p: int) -> str:
     Since step n appends n characters:
     L_n = L + 1 + 2 + ... + n = L + n(n + 1) / 2.
 
-    Finding step n with exact integer arithmetic:
-        For p > L, let q = p - L >= 1. Step n writes positions [L_{n-1} + 1, L_n], 
-        so p belongs to the unique integer n >= 1 satisfying:
-            n(n - 1)/2 < q <= n(n + 1)/2.
-        which is equivalent to:
-            n(n - 1)/2 + 1 <= q <= n(n + 1)/2
-        solve this:
-            4n^2 - 4n + 1 <= 8q - 7 <= 4n^2 + 4n - 7
-            (2n - 1)^2    <= 8q - 7 <  (2n + 1)^2   
-        
-        Taking r = isqrt(8q - 7) = floor(sqrt(8q - 7)) yields:
-            2n - 1 <= r < 2n + 1    ==>  r in {2n - 1, 2n}
-                                    ==>  r + 1 in {2n, 2n + 1}
-                                    ==>  (r + 1) // 2 == n.
-
-    Reverse-mapping p to its source position p':
-        Step n copies [n, 2n - 1] in reverse into [L_{n-1} + 1, L_n].
-        Let k = p - (L_{n-1} + 1) in [0, n - 1] be the 0-based offset of p in that
-        block. Because the copy is reversed, p came from (2n - 1) - k.
-        
-        Substituting L_{n-1} + 1 = L_n - n + 1:
-           p' = (2n - 1) - (p - (L_n - n + 1)) = L_n - p + n.
-        Endpoints check: p = L_{n-1} + 1 -> p' = 2n - 1; p = L_n -> p' = n.
-
-    Termination (strict decrease):
-        Since p >= L_{n-1} + 1 and p' <= 2n - 1:
-            p - p' >= (L_{n-1} - (2n - 1)) + 1 = L + (n - 2)(n - 3)/2 - 1.
-        This is >= L - 1 >= 1 for all n >= 1 when L >= 2 (and >= 1 at n = 1 when L = 1), so p strictly decreases until p <= L.
+    So we can binary search to find which {n} does {p} falls into.
+    Then the current {p} matches with n + L - p
     """
-
     seed_len = len(seed)
     while p > seed_len:
-        q = p - seed_len
-        n = (math.isqrt(8 * q - 7) + 1) // 2
-        end_n = seed_len + n * (n + 1) // 2
-        p = end_n - p + n
+        lo, hi = 1, p - seed_len
+        while lo < hi:
+            mid = (lo + hi) // 2
+            if seed_len + mid * (mid + 1) // 2 >= p:
+                hi = mid
+            else:
+                lo = mid + 1
+        n = lo
+        block_end = seed_len + n * (n + 1) // 2
+        p = n + (block_end - p)
     return seed[p - 1]
 
 
